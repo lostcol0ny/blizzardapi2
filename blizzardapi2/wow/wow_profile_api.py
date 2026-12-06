@@ -36,7 +36,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = "/profile/user/wow"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
             "access_token": access_token,
         }
         return super().get_resource(resource, region, query_params, locale=locale)
@@ -65,7 +65,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/user/wow/protected-character/{realm_id}-{character_id}"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
             "access_token": access_token,
         }
         return super().get_resource(resource, region, query_params, locale=locale)
@@ -90,7 +90,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = "/profile/user/wow/collections"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
             "access_token": access_token,
         }
         return super().get_resource(resource, region, query_params, locale=locale)
@@ -115,7 +115,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = "/profile/user/wow/collections/heirlooms"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
             "access_token": access_token,
         }
         return super().get_resource(resource, region, query_params, locale=locale)
@@ -140,7 +140,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = "/profile/user/wow/collections/mounts"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
             "access_token": access_token,
         }
         return super().get_resource(resource, region, query_params, locale=locale)
@@ -165,7 +165,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = "/profile/user/wow/collections/pets"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
             "access_token": access_token,
         }
         return super().get_resource(resource, region, query_params, locale=locale)
@@ -190,7 +190,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = "/profile/user/wow/collections/toys"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
             "access_token": access_token,
         }
         return super().get_resource(resource, region, query_params, locale=locale)
@@ -215,7 +215,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = "/profile/user/wow/collections/transmogs"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
             "access_token": access_token,
         }
         return super().get_resource(resource, region, query_params, locale=locale)
@@ -242,7 +242,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/achievements"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -268,7 +268,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/achievements/statistics"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -294,7 +294,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/appearance"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -319,7 +319,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/collections"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -345,7 +345,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/collections/heirlooms"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -373,7 +373,7 @@ class WowProfileApi(LocaleApi):
             f"/profile/wow/character/{realm_slug}/{character_name}/collections/mounts"
         )
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -401,7 +401,7 @@ class WowProfileApi(LocaleApi):
             f"/profile/wow/character/{realm_slug}/{character_name}/collections/pets"
         )
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -429,7 +429,7 @@ class WowProfileApi(LocaleApi):
             f"/profile/wow/character/{realm_slug}/{character_name}/collections/toys"
         )
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -455,7 +455,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/collections/transmogs"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -481,7 +481,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/encounters"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -509,7 +509,7 @@ class WowProfileApi(LocaleApi):
             f"/profile/wow/character/{realm_slug}/{character_name}/encounters/dungeons"
         )
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -537,7 +537,7 @@ class WowProfileApi(LocaleApi):
             f"/profile/wow/character/{realm_slug}/{character_name}/encounters/raids"
         )
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -563,7 +563,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/equipment"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -589,7 +589,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/hunter-pets"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -617,7 +617,7 @@ class WowProfileApi(LocaleApi):
             f"/profile/wow/character/{realm_slug}/{character_name}/character-media"
         )
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -643,7 +643,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/mythic-keystone-profile"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -671,7 +671,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/mythic-keystone-profile/season/{season_id}"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -697,7 +697,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/professions"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -723,7 +723,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -749,7 +749,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/status"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -777,7 +777,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/pvp-bracket/{pvp_bracket}"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -803,7 +803,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/pvp-summary"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -829,7 +829,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/quests"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -857,7 +857,7 @@ class WowProfileApi(LocaleApi):
             f"/profile/wow/character/{realm_slug}/{character_name}/quests/completed"
         )
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -883,7 +883,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/reputations"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -909,7 +909,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/soulbinds"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -937,7 +937,7 @@ class WowProfileApi(LocaleApi):
             f"/profile/wow/character/{realm_slug}/{character_name}/specializations"
         )
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -963,7 +963,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/statistics"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -989,7 +989,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/profile/wow/character/{realm_slug}/{character_name}/titles"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -1015,7 +1015,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/data/wow/guild/{realm_slug}/{name_slug}"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -1041,7 +1041,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/data/wow/guild/{realm_slug}/{name_slug}/activity"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -1067,7 +1067,7 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/data/wow/guild/{realm_slug}/{name_slug}/achievements"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)
 
@@ -1093,6 +1093,6 @@ class WowProfileApi(LocaleApi):
         """
         resource = f"/data/wow/guild/{realm_slug}/{name_slug}/roster"
         query_params = {
-            "namespace": f"profile-{region or self.region}",
+            "namespace": f"profile-{self._resolve_region(region)}",
         }
         return super().get_resource(resource, region, query_params, locale=locale)

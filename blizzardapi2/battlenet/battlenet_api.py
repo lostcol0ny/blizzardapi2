@@ -18,5 +18,9 @@ class BattlenetApi(ApiEndpoint):
     def extend_endpoint(self) -> None:
         """Init BattlenetApi."""
         self.oauth = BattlenetOAuthApi(
-            self.client_id, self.client_secret, region=self.region, session=self.session
+            self.client_id,
+            self.client_secret,
+            region=self.region,
+            session=self.session,
+            token_manager=self.token_manager,
         )

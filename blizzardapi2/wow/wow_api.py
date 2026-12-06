@@ -33,6 +33,7 @@ class WowApi(ApiEndpoint):
             region=self.region,
             locale=self.locale,
             session=self.session,
+            token_manager=self.token_manager,
         )
         self.profile = WowProfileApi(
             self.client_id,
@@ -40,4 +41,5 @@ class WowApi(ApiEndpoint):
             region=self.region,
             locale=self.locale,
             session=self.session,
+            token_manager=self.token_manager,
         )

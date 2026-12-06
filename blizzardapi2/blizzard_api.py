@@ -35,6 +35,7 @@ class BlizzardApi(ApiEndpoint):
             region=self.region,
             locale=self.locale,
             session=self.session,
+            token_manager=self.token_manager,
         )
         self.diablo3 = Diablo3Api(
             self.client_id,
@@ -42,6 +43,7 @@ class BlizzardApi(ApiEndpoint):
             region=self.region,
             locale=self.locale,
             session=self.session,
+            token_manager=self.token_manager,
         )
         self.hearthstone = HearthstoneApi(
             self.client_id,
@@ -49,6 +51,7 @@ class BlizzardApi(ApiEndpoint):
             region=self.region,
             locale=self.locale,
             session=self.session,
+            token_manager=self.token_manager,
         )
         self.starcraft2 = Starcraft2Api(
             self.client_id,
@@ -56,7 +59,12 @@ class BlizzardApi(ApiEndpoint):
             region=self.region,
             locale=self.locale,
             session=self.session,
+            token_manager=self.token_manager,
         )
         self.battlenet = BattlenetApi(
-            self.client_id, self.client_secret, region=self.region, session=self.session
+            self.client_id,
+            self.client_secret,
+            region=self.region,
+            session=self.session,
+            token_manager=self.token_manager,
         )

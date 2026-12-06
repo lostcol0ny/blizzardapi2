@@ -7,7 +7,7 @@ network is patched at the `requests.Session` boundary.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -56,9 +56,16 @@ def mock_post(mocker) -> MagicMock:
 def prime_token(
     api_instance: Any, token: str = FAKE_TOKEN, expires_in: int = 86400
 ) -> None:
-    """Pre-populate an API instance with a non-expired client-credentials token.
+    """Pre-populate an API instance's token manager with a non-expired token.
 
-    Lets tests skip the token POST when they only care about the GET request.
+    Primes every OAuth host (global and China). Lets tests skip the token POST
+    when they only care about the GET request.
     """
-    api_instance._access_token = token
-    api_instance._token_expires_at = datetime.now(UTC) + timedelta(seconds=expires_in)
+    from blizzardapi2.api import BaseApi
+
+    for base_url in BaseApi.OAUTH_URLS.values():
+        api_instance.token_manager.get_token(
+            f"{base_url}/oauth/token",
+            lambda: {"access_token": token, "expires_in": expires_in},
+            timedelta(0),
+        )

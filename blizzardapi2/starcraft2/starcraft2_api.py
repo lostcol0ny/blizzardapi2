@@ -30,7 +30,12 @@ class Starcraft2Api(ApiEndpoint):
             region=self.region,
             locale=self.locale,
             session=self.session,
+            token_manager=self.token_manager,
         )
         self.game_data: Starcraft2GameDataApi = Starcraft2GameDataApi(
-            self.client_id, self.client_secret, region=self.region, session=self.session
+            self.client_id,
+            self.client_secret,
+            region=self.region,
+            session=self.session,
+            token_manager=self.token_manager,
         )

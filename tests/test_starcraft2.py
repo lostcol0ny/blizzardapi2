@@ -155,13 +155,15 @@ def test_game_data_get_league_data_no_query_params(fake_credentials, mock_get):
     assert kwargs["params"] == {}
 
 
-def test_subclients_have_independent_token_state(fake_credentials, mock_get):
-    """Community and game_data are separate BaseApi instances with their own tokens."""
+def test_subclients_share_token_state(fake_credentials, mock_get, mock_post):
+    """Community and game_data share one token manager, so one token fetch."""
     client_id, client_secret = fake_credentials
-    api = Starcraft2Api(client_id, client_secret)
+    api = Starcraft2Api(client_id, client_secret, region=Region.US, locale=Locale.EN_US)
 
-    # Prime only the community client.
-    prime_token(api.community)
+    api.community.get_static(1)
+    api.game_data.get_league_data(37, 201, 0, 2)
 
-    assert api.community._access_token == FAKE_TOKEN
-    assert api.game_data._access_token is None
+    assert api.community.token_manager is api.game_data.token_manager
+    assert mock_post.call_count == 1
+    for call in mock_get.call_args_list:
+        assert call.kwargs["headers"]["Authorization"] == f"Bearer {FAKE_TOKEN}"
