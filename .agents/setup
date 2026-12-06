@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Prepares an Amp orb for blizzardapi2: a .venv with the package installed
+# editable plus dev tools (pytest, ruff, black, isort), matching CI.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+step() {
+  local name="$1"
+  shift
+  local start=$SECONDS
+  echo "==> $name"
+  "$@"
+  echo "    $name took $((SECONDS - start))s"
+}
+
+if ! command -v uv >/dev/null 2>&1; then
+  step "install uv" sh -c 'curl -LsSf --compressed https://astral.sh/uv/install.sh | sh'
+  export PATH="$HOME/.local/bin:$PATH"
+fi
+
+if [ ! -x .venv/bin/python ]; then
+  step "create .venv" uv venv
+fi
+
+# Same install as CI. On a warm snapshot uv only checks the installed set.
+step "install dev dependencies" uv pip install -e ".[dev]"

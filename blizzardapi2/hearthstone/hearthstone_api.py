@@ -40,4 +40,5 @@ class HearthstoneApi(ApiEndpoint):
             region=self.region,
             locale=self.locale,
             session=self.session,
+            token_manager=self.token_manager,
         )

@@ -152,8 +152,7 @@ def test_get_user_info_uses_user_token_verbatim_and_skips_client_credentials(
     assert FAKE_TOKEN not in headers["Authorization"]
 
     # The instance never cached a client token.
-    assert oauth_api._access_token is None
-    assert oauth_api._token_expires_at is None
+    assert oauth_api.token_manager._tokens == {}
 
 
 def test_get_user_info_returns_session_get_json_payload(

@@ -1,7 +1,9 @@
 """api.py file."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Any, Optional
+
+import requests
 
 from .endpoint import ApiEndpoint
 from .types import Locale, OptionalLocale, OptionalRegion, Region
@@ -33,21 +35,11 @@ class BaseApi(ApiEndpoint):
     DEFAULT_GET_TIMEOUT = 30.0
     DEFAULT_POST_TIMEOUT = 10.0
 
-    def extend_endpoint(self) -> None:
-        self._access_token: Optional[str] = None
-        self._token_expires_at: Optional[datetime] = None
-
-    def _is_token_expired(self) -> bool:
-        """Check if the token is expiring within the refresh buffer window."""
-        if self._token_expires_at is None:
-            return True
-        return datetime.now(UTC) >= self._token_expires_at - self.TOKEN_REFRESH_BUFFER
-
-    def _get_client_token(self, region: str) -> dict[str, Any]:
+    def _get_client_token(self, region: Region | str) -> dict[str, Any]:
         """Fetch an access token using client credentials flow.
 
         Args:
-            region: The region to query (e.g., us, eu, kr, tw, cn).  Defaults to None, in which case the default region provided at instantiation is used.
+            region: The region whose OAuth host issues the token (e.g., us, cn).
 
         Returns:
             The token response from the API.
@@ -60,19 +52,43 @@ class BaseApi(ApiEndpoint):
             timeout=self.DEFAULT_POST_TIMEOUT,
         )
         response.raise_for_status()
-        token_data = response.json()
+        return response.json()
 
-        # Store token and calculate expiration
-        self._access_token = token_data["access_token"]
-        expires_in = token_data.get("expires_in", 86400)  # Default 24 hours
-        self._token_expires_at = datetime.now(UTC) + timedelta(seconds=expires_in)
+    def _client_token(
+        self, region: Region | str, stale_token: Optional[str] = None
+    ) -> str:
+        """Return a valid client credentials token for the region's OAuth host.
 
-        return token_data
+        Tokens are cached in the shared ``token_manager``: one for China and
+        one for every other region.
 
-    def _ensure_valid_token(self, region: str) -> None:
-        """Ensure we have a valid client credentials token."""
-        if self._access_token is None or self._is_token_expired():
-            self._get_client_token(region)
+        Args:
+            region: The region to query (e.g., us, eu, kr, tw, cn).
+            stale_token: A token the API rejected with 401, to replace.
+
+        Returns:
+            The access token.
+        """
+        return self.token_manager.get_token(
+            self._build_oauth_url("/oauth/token", region),
+            lambda: self._get_client_token(region),
+            self.TOKEN_REFRESH_BUFFER,
+            stale_token=stale_token,
+        )
+
+    def _resolve_region(self, region: OptionalRegion) -> Region:
+        """Return the given region, or the default region set at instantiation.
+
+        Raises:
+            ValueError: If neither is set, or the region is not a valid Region.
+        """
+        resolved = region or self.region
+        if resolved is None:
+            raise ValueError(
+                "No Region given: pass region=... or set a default region when "
+                "creating the client, e.g. BlizzardApi(id, secret, region=Region.US)"
+            )
+        return Region(resolved)
 
     def _build_oauth_url(self, resource: str, region: Region | str) -> str:
         """Build URL for OAuth endpoints.
@@ -102,6 +118,15 @@ class BaseApi(ApiEndpoint):
         )
         return f"{base_url}{resource}"
 
+    def _get(self, url: str, params: dict[str, Any], token: str) -> requests.Response:
+        """Send an authenticated GET request."""
+        return self.session.get(
+            url,
+            params=params,
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=self.DEFAULT_GET_TIMEOUT,
+        )
+
     def _make_request(
         self,
         url: str,
@@ -124,33 +149,16 @@ class BaseApi(ApiEndpoint):
         # Check if user provided their own access token
         user_token = params.pop("access_token", None)
 
-        # Determine which token to use
-        if user_token:
-            # Use user-provided token (for OAuth user endpoints)
-            token = user_token
-        else:
-            # Ensure client credentials token is valid
-            self._ensure_valid_token(region)
-            token = self._access_token
-
-        # Make the request
-        response = self.session.get(
-            url,
-            params=params,
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=self.DEFAULT_GET_TIMEOUT,
-        )
+        # Use the user-provided token (for OAuth user endpoints) or a client
+        # credentials token
+        token = user_token or self._client_token(region)
+        response = self._get(url, params, token)
 
         # Handle 401 errors for client credentials (not user tokens)
         if response.status_code == 401 and not user_token:
             # Token might have expired, refresh and retry
-            self._get_client_token(region)
-            response = self.session.get(
-                url,
-                params=params,
-                headers={"Authorization": f"Bearer {self._access_token}"},
-                timeout=self.DEFAULT_GET_TIMEOUT,
-            )
+            token = self._client_token(region, stale_token=token)
+            response = self._get(url, params, token)
 
         response.raise_for_status()
         return response.json()
@@ -171,7 +179,7 @@ class BaseApi(ApiEndpoint):
         Returns:
             The API response as a dictionary.
         """
-        _region = Region(region or self.region)
+        _region = self._resolve_region(region)
         url = self._build_api_url(resource, _region)
         return self._make_request(url, _region, query_params)
 
@@ -191,7 +199,7 @@ class BaseApi(ApiEndpoint):
         Returns:
             The API response as a dictionary.
         """
-        _region = Region(region or self.region)
+        _region = self._resolve_region(region)
         url = self._build_oauth_url(resource, _region)
         return self._make_request(url, _region, query_params)
 

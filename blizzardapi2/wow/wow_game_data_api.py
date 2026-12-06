@@ -36,7 +36,8 @@ class WowGameDataApi(LocaleApi):
         Returns:
             dict[str, Any]: the JSON response transformed to a dict structure.
         """
-        query_params.update({"namespace": f"{namespace}-{region or self.region}"})
+        region = self._resolve_region(region)
+        query_params.update({"namespace": f"{namespace}-{region}"})
         return super().get_resource(resource, region, query_params, locale=locale)
 
     def _get_static_resource(

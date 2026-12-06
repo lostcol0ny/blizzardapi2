@@ -46,15 +46,17 @@ All API classes inherit `BaseApi` (`api.py`). New endpoint methods are thin wrap
 
 `BaseApi._make_request` has a deliberate indirection: callers pass user OAuth tokens **inside `query_params` under the key `"access_token"`**. `_make_request` `.pop()`s that key and moves the value into the `Authorization: Bearer <token>` header. This keeps tokens out of URL query strings (visible in logs/proxies). Preserve this when adding OAuth-protected endpoints — see `battlenet/battlenet_oauth_api.py:get_user_info` for the canonical shape. Don't add a separate `access_token` keyword argument to `_make_request`; the pop-from-params pattern is the contract.
 
-Client-credentials tokens are managed automatically: `_ensure_valid_token` lazily fetches and caches them, with a 5-minute refresh buffer (`TOKEN_REFRESH_BUFFER`). On a 401 with a client-credentials token, `_make_request` refreshes and retries once. User-supplied OAuth tokens are never refreshed by the library.
+Client-credentials tokens are managed automatically: `_client_token` lazily fetches them through a thread-safe `TokenManager` (`token_manager.py`), which caches one token per OAuth host (China, and global for every other region) with a 5-minute refresh buffer (`TOKEN_REFRESH_BUFFER`). On a 401 with a client-credentials token, `_make_request` replaces that token and retries once. User-supplied OAuth tokens are never refreshed by the library.
+
+The default session (`endpoint.default_session`) retries 429 and 5xx responses with exponential backoff via urllib3 `Retry`. A caller-supplied `session` is used unchanged.
 
 ### Region URL routing
 
 `BaseApi.OAUTH_URLS` and `API_URLS` route China (`"cn"`) to `*.battlenet.com.cn` hosts, all other regions to `oauth.battle.net` and `{region}.api.blizzard.com`. Always use `_build_oauth_url` / `_build_api_url` rather than f-stringing URLs by hand.
 
-### Independent token caches per sub-API
+### Shared token cache across sub-APIs
 
-Each game's facade instantiates its sub-APIs with `client_id`/`client_secret`, so `WowGameDataApi`, `WowProfileApi`, `Diablo3CommunityApi`, etc. each maintain their **own** `_session` and `_access_token`. There is no shared token cache across sub-APIs. This is fine for the current API surface but worth knowing if you're debugging unexpected token-fetch behavior.
+Each facade passes its `session` and `token_manager` down to every sub-API it creates, so all sub-clients of one `BlizzardApi` share one HTTP session and one token cache. Pass both when adding a sub-API. Separate top-level clients get separate caches, since they may use different credentials.
 
 ### `Region` / `Locale` enums
 

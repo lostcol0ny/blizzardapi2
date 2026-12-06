@@ -9,8 +9,6 @@ only fires for the client-credentials flow (never for user tokens).
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
-
 import pytest
 
 from blizzardapi2.api import BaseApi, LocaleApi
@@ -57,47 +55,35 @@ def test_build_oauth_url_cn_uses_china_gateway(api: BaseApi) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Token expiry checks
+# Client-credentials token cache
 # ---------------------------------------------------------------------------
 
 
-def test_is_token_expired_true_when_no_token(api: BaseApi) -> None:
-    """A never-fetched token is treated as expired."""
-    assert api._token_expires_at is None
-    assert api._is_token_expired() is True
-
-
-def test_is_token_expired_false_when_fresh(api: BaseApi) -> None:
-    """A token comfortably outside the refresh buffer is not expired."""
-    prime_token(api, expires_in=86400)
-    assert api._is_token_expired() is False
-
-
-def test_is_token_expired_true_within_refresh_buffer(api: BaseApi) -> None:
-    """A token expiring within TOKEN_REFRESH_BUFFER is treated as expired."""
-    api._access_token = FAKE_TOKEN
-    # Expires in 4 minutes — inside the 5-minute refresh window.
-    api._token_expires_at = datetime.now(UTC) + timedelta(minutes=4)
-    assert api._is_token_expired() is True
-
-
-# ---------------------------------------------------------------------------
-# _ensure_valid_token
-# ---------------------------------------------------------------------------
-
-
-def test_ensure_valid_token_fetches_when_missing(api: BaseApi, mock_post) -> None:
+def test_client_token_fetches_when_missing(api: BaseApi, mock_post) -> None:
     """First call lazily POSTs to /oauth/token."""
-    api._ensure_valid_token("us")
+    assert api._client_token("us") == FAKE_TOKEN
     assert mock_post.call_count == 1
-    assert api._access_token == FAKE_TOKEN
-    assert api._token_expires_at is not None
 
 
-def test_ensure_valid_token_noop_when_fresh(api: BaseApi, mock_post) -> None:
+def test_client_token_noop_when_fresh(api: BaseApi, mock_post) -> None:
     """A fresh cached token must not trigger another POST."""
     prime_token(api)
-    api._ensure_valid_token("us")
+    api._client_token("us")
+    assert mock_post.call_count == 0
+
+
+def test_client_token_refreshes_within_refresh_buffer(api: BaseApi, mock_post) -> None:
+    """A token expiring within TOKEN_REFRESH_BUFFER is fetched again."""
+    # Expires in 4 minutes — inside the 5-minute refresh window.
+    prime_token(api, token="old", expires_in=4 * 60)
+    assert api._client_token("us") == FAKE_TOKEN
+    assert mock_post.call_count == 1
+
+
+def test_client_token_kept_outside_refresh_buffer(api: BaseApi, mock_post) -> None:
+    """A token expiring just after the refresh window is still used."""
+    prime_token(api, token="old", expires_in=6 * 60)
+    assert api._client_token("us") == "old"
     assert mock_post.call_count == 0
 
 
@@ -120,18 +106,15 @@ def test_get_client_token_uses_basic_auth_and_grant_type(
     assert call.kwargs["auth"] == (CLIENT_ID, CLIENT_SECRET)
 
 
-def test_get_client_token_stores_token_and_expiry(api: BaseApi, mock_post) -> None:
-    """Response is parsed into _access_token and _token_expires_at."""
-    before = datetime.now(UTC)
-    api._get_client_token("us")
-    after = datetime.now(UTC)
-
-    assert api._access_token == FAKE_TOKEN
-    assert api._token_expires_at is not None
-    # expires_in is 86400 in the fixture; expiry should sit roughly there.
-    expected_min = before + timedelta(seconds=86400)
-    expected_max = after + timedelta(seconds=86400)
-    assert expected_min <= api._token_expires_at <= expected_max
+def test_token_expiry_follows_expires_in(api: BaseApi, mock_post) -> None:
+    """expires_in from the token response decides when the token is refetched."""
+    mock_post.return_value.json.return_value = {
+        "access_token": "short_lived",
+        "expires_in": 60,  # inside the 5-minute refresh buffer
+    }
+    api._client_token("us")
+    api._client_token("us")
+    assert mock_post.call_count == 2
 
 
 def test_get_client_token_uses_cn_oauth_url(api: BaseApi, mock_post) -> None:
@@ -545,3 +528,303 @@ def test_get_resource_with_locale_in_query_params(
         mock_get.call_args.args[0] == "https://eu.api.blizzard.com/data/wow/realm/index"
     )
     assert mock_get.call_args.kwargs["params"] == {"locale": "my_stuff"}
+
+
+# ---------------------------------------------------------------------------
+# Shared token manager across sub-clients
+# ---------------------------------------------------------------------------
+
+
+def test_blizzard_api_subclients_share_one_token(mock_get, mock_post) -> None:
+    """All sub-clients of one BlizzardApi reuse a single client token."""
+    from blizzardapi2 import BlizzardApi
+
+    api = BlizzardApi(CLIENT_ID, CLIENT_SECRET, region=Region.US, locale=Locale.EN_US)
+    api.wow.game_data.get_achievements_index()
+    api.diablo3.community.get_act_index()
+    api.hearthstone.game_data.get_card_back("1")
+    api.starcraft2.game_data.get_league_data(37, 201, 0, 2)
+
+    assert mock_post.call_count == 1
+    managers = {
+        id(api.wow.game_data.token_manager),
+        id(api.wow.profile.token_manager),
+        id(api.diablo3.community.token_manager),
+        id(api.diablo3.game_data.token_manager),
+        id(api.hearthstone.game_data.token_manager),
+        id(api.starcraft2.community.token_manager),
+        id(api.starcraft2.game_data.token_manager),
+        id(api.battlenet.oauth.token_manager),
+    }
+    assert managers == {id(api.token_manager)}
+
+
+def test_separate_clients_do_not_share_tokens(mock_post) -> None:
+    """Two BlizzardApi instances (possibly different credentials) keep own caches."""
+    a = BaseApi(CLIENT_ID, CLIENT_SECRET)
+    b = BaseApi("other_id", "other_secret")
+    a._client_token("us")
+    b._client_token("us")
+    assert mock_post.call_count == 2
+
+
+# ---------------------------------------------------------------------------
+# Per-region token cache
+# ---------------------------------------------------------------------------
+
+
+def _token_per_host(mock_post) -> None:
+    """Make the token POST return a token named after its OAuth host."""
+
+    def respond(url, **kwargs):
+        response = type(mock_post.return_value)()
+        response.json = lambda: {
+            "access_token": "cn_token" if "com.cn" in url else "global_token",
+            "expires_in": 86400,
+        }
+        return response
+
+    mock_post.side_effect = respond
+
+
+def test_cn_token_is_not_sent_to_global_regions(
+    api: BaseApi, mock_get, mock_post
+) -> None:
+    """After a CN call, a US call uses the global token, not the CN one."""
+    _token_per_host(mock_post)
+    api.get_resource("/x", Region.US)
+    api.get_resource("/x", Region.CN)
+    api.get_resource("/x", Region.US)
+    api.get_resource("/x", Region.EU)
+
+    auth = [c.kwargs["headers"]["Authorization"] for c in mock_get.call_args_list]
+    assert auth == [
+        "Bearer global_token",
+        "Bearer cn_token",
+        "Bearer global_token",
+        "Bearer global_token",
+    ]
+    # One token for the global host (shared by us/eu), one for China.
+    assert mock_post.call_count == 2
+
+
+# ---------------------------------------------------------------------------
+# Thread safety
+# ---------------------------------------------------------------------------
+
+
+def test_concurrent_requests_fetch_one_token(api: BaseApi, mock_post) -> None:
+    """Threads racing on an empty cache trigger exactly one token POST."""
+    import threading
+    import time
+
+    fetched = mock_post.return_value.json.return_value
+
+    def slow_json():
+        time.sleep(0.05)  # widen the race window
+        return fetched
+
+    mock_post.return_value.json = slow_json
+    barrier = threading.Barrier(8)
+    results: list[str] = []
+
+    def worker():
+        barrier.wait()
+        results.append(api._client_token("us"))
+
+    threads = [threading.Thread(target=worker) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert results == [FAKE_TOKEN] * 8
+    assert mock_post.call_count == 1
+
+
+def test_401_with_already_refreshed_token_does_not_refetch(
+    api: BaseApi, mock_post
+) -> None:
+    """A stale token that another thread already replaced is not refetched."""
+    prime_token(api, token="new")
+    assert api._client_token("us", stale_token="old") == "new"
+    assert mock_post.call_count == 0
+    # But the stale token itself is replaced.
+    assert api._client_token("us", stale_token="new") == FAKE_TOKEN
+    assert mock_post.call_count == 1
+
+
+# ---------------------------------------------------------------------------
+# 429 / 5xx retries on the default session
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def flaky_server():
+    """A local HTTP server that answers each GET with the next queued status."""
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    statuses: list[int] = []
+    hits: list[str] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(self.path)
+            status = statuses.pop(0) if statuses else 200
+            body = json.dumps({"status": status}).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_port}", statuses, hits
+    server.shutdown()
+
+
+@pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
+def test_default_session_retries_transient_errors(
+    api: BaseApi, flaky_server, mocker, status
+) -> None:
+    """429 and 5xx responses are retried, with backoff, until success."""
+    sleep = mocker.patch("urllib3.util.retry.time.sleep")
+    url, statuses, hits = flaky_server
+    statuses.extend([status, status])
+    prime_token(api)
+
+    assert api._make_request(f"{url}/data", "us") == {"status": 200}
+    assert len(hits) == 3
+    # Exponential backoff slept before the second retry (first is immediate).
+    assert sleep.call_count >= 1
+
+
+def test_default_session_gives_up_and_raises(api: BaseApi, flaky_server, mocker):
+    """After the retry budget, the final 5xx surfaces as requests.HTTPError."""
+    import requests
+
+    mocker.patch("urllib3.util.retry.time.sleep")
+    url, statuses, hits = flaky_server
+    statuses.extend([503] * 10)
+    prime_token(api)
+
+    with pytest.raises(requests.HTTPError):
+        api._make_request(f"{url}/data", "us")
+    assert len(hits) == 4  # 1 attempt + 3 retries
+
+
+def test_default_session_does_not_retry_404(api: BaseApi, flaky_server, mocker):
+    """Client errors other than 429 are not retried."""
+    import requests
+
+    mocker.patch("urllib3.util.retry.time.sleep")
+    url, statuses, hits = flaky_server
+    statuses.append(404)
+    prime_token(api)
+
+    with pytest.raises(requests.HTTPError):
+        api._make_request(f"{url}/data", "us")
+    assert len(hits) == 1
+
+
+def test_user_session_is_used_unchanged(fake_credentials) -> None:
+    """A caller-supplied session is not modified (no adapters mounted)."""
+    import requests
+
+    session = requests.Session()
+    adapters = dict(session.adapters)
+    api = BaseApi(*fake_credentials, session=session)
+    assert api.session is session
+    assert session.adapters == adapters
+
+
+# ---------------------------------------------------------------------------
+# Missing region
+# ---------------------------------------------------------------------------
+
+
+def test_missing_region_raises_clear_error(api: BaseApi, mock_get, mock_post) -> None:
+    """No region and no default gives an actionable ValueError, not Region(None)."""
+    with pytest.raises(ValueError, match="No Region given"):
+        api.get_resource("/x")
+    with pytest.raises(ValueError, match="No Region given"):
+        api.get_oauth_resource("/x")
+    mock_get.assert_not_called()
+    mock_post.assert_not_called()
+
+
+def test_wow_namespace_never_becomes_none(mock_get, mock_post) -> None:
+    """WoW game data and profile calls without a region fail before `static-None`."""
+    from blizzardapi2.wow.wow_api import WowApi
+
+    api = WowApi(CLIENT_ID, CLIENT_SECRET, locale=Locale.EN_US)
+    with pytest.raises(ValueError, match="No Region given"):
+        api.game_data.get_achievements_index()
+    with pytest.raises(ValueError, match="No Region given"):
+        api.profile.get_account_profile_summary("user_token")
+    mock_get.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Region / Locale enums render as their values
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("region", list(Region))
+def test_enum_regions_render_as_values_in_urls(api: BaseApi, region: Region) -> None:
+    """Enum members produce the same URLs as their bare string values."""
+    assert api._build_api_url("/x", region) == api._build_api_url("/x", region.value)
+    assert api._build_oauth_url("/x", region) == api._build_oauth_url(
+        "/x", region.value
+    )
+    assert "Region." not in api._build_api_url("/x", region)
+
+
+def test_enum_values_in_wow_namespace_and_locale(mock_get, mock_post) -> None:
+    """WoW namespace and locale params carry plain values, and cn uses the gateway."""
+    from blizzardapi2.wow.wow_api import WowApi
+
+    api = WowApi(CLIENT_ID, CLIENT_SECRET)
+    api.game_data.get_achievements_index(region=Region.CN, locale=Locale.ZH_CN)
+    args, kwargs = mock_get.call_args
+    assert args[0].startswith("https://gateway.battlenet.com.cn/")
+    assert str(kwargs["params"]["namespace"]) == "static-cn"
+    assert str(kwargs["params"]["locale"]) == "zh_CN"
+
+
+def test_slow_cn_refresh_does_not_block_global_requests(
+    api: BaseApi, mock_post
+) -> None:
+    """A stalled token fetch on one OAuth host leaves other hosts usable."""
+    import threading
+
+    prime_token(api, token="global_token")
+    release = threading.Event()
+    stalled_host = BaseApi.OAUTH_URLS["cn"] + "/oauth/token"
+
+    def stalled_fetch():
+        release.wait(5)
+        return {"access_token": "cn_token", "expires_in": 86400}
+
+    cn = threading.Thread(
+        target=api.token_manager.get_token,
+        args=(stalled_host, stalled_fetch, BaseApi.TOKEN_REFRESH_BUFFER),
+        kwargs={"stale_token": "global_token"},
+    )
+    cn.start()
+    try:
+        result: list[str] = []
+        us = threading.Thread(target=lambda: result.append(api._client_token("us")))
+        us.start()
+        us.join(1)
+        assert result == ["global_token"]
+    finally:
+        release.set()
+        cn.join()
