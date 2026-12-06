@@ -797,3 +797,34 @@ def test_enum_values_in_wow_namespace_and_locale(mock_get, mock_post) -> None:
     assert args[0].startswith("https://gateway.battlenet.com.cn/")
     assert str(kwargs["params"]["namespace"]) == "static-cn"
     assert str(kwargs["params"]["locale"]) == "zh_CN"
+
+
+def test_slow_cn_refresh_does_not_block_global_requests(
+    api: BaseApi, mock_post
+) -> None:
+    """A stalled token fetch on one OAuth host leaves other hosts usable."""
+    import threading
+
+    prime_token(api, token="global_token")
+    release = threading.Event()
+    stalled_host = BaseApi.OAUTH_URLS["cn"] + "/oauth/token"
+
+    def stalled_fetch():
+        release.wait(5)
+        return {"access_token": "cn_token", "expires_in": 86400}
+
+    cn = threading.Thread(
+        target=api.token_manager.get_token,
+        args=(stalled_host, stalled_fetch, BaseApi.TOKEN_REFRESH_BUFFER),
+        kwargs={"stale_token": "global_token"},
+    )
+    cn.start()
+    try:
+        result: list[str] = []
+        us = threading.Thread(target=lambda: result.append(api._client_token("us")))
+        us.start()
+        us.join(1)
+        assert result == ["global_token"]
+    finally:
+        release.set()
+        cn.join()

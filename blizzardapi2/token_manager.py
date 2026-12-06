@@ -16,7 +16,8 @@ class TokenManager:
     """
 
     def __init__(self) -> None:
-        self._lock = threading.Lock()
+        self._lock = threading.Lock()  # guards _locks
+        self._locks: dict[str, threading.Lock] = {}
         self._tokens: dict[str, tuple[str, datetime]] = {}
 
     def get_token(
@@ -40,7 +41,11 @@ class TokenManager:
         Returns:
             The access token.
         """
+        # One lock per OAuth host, held across fetch() so concurrent callers
+        # wait for one refresh, while a slow host does not block the others.
         with self._lock:
+            lock = self._locks.setdefault(token_url, threading.Lock())
+        with lock:
             cached = self._tokens.get(token_url)
             if cached is not None:
                 token, expires_at = cached
